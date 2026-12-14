@@ -34,7 +34,7 @@ sequenceDiagram
 
 - Returns **401** with OAuth `WWW-Authenticate` + `resource_metadata` when token missing/invalid (if `required: true`)
 - Returns **403** when `requiredScopes` not satisfied
-- Sets `req.auth` (`AuthInfo` from MCP SDK) on success
+- Sets `req.auth` (`AuthInfo` from `@modelcontextprotocol/server`) on success
 
 Default scopes on verified tokens: **`["mcp"]`**. Customize:
 

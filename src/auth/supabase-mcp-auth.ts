@@ -1,9 +1,8 @@
 import {
-  InsufficientScopeError,
-  InvalidTokenError,
-  ServerError,
-} from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
+  type AuthInfo,
+  OAuthError,
+  OAuthErrorCode,
+} from "@modelcontextprotocol/server";
 import { getPublicOrigin } from "mcp-handler";
 import { loadLocalEnv } from "../env/load-local-env.ts";
 import {
@@ -110,6 +109,29 @@ export async function verifySupabaseMcpToken(
   }
 }
 
+const OAUTH_ERROR_STATUS: Record<string, number> = {
+  [OAuthErrorCode.InvalidToken]: 401,
+  [OAuthErrorCode.InsufficientScope]: 403,
+};
+
+function oauthErrorResponse(
+  error: OAuthError,
+  resourceMetadataUrl: string,
+): Response {
+  const status = OAUTH_ERROR_STATUS[error.code] ?? 500;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (status !== 500) {
+    headers["WWW-Authenticate"] =
+      `Bearer error="${error.code}", error_description="${error.message}", resource_metadata="${resourceMetadataUrl}"`;
+  }
+  return new Response(JSON.stringify(error.toResponseObject()), {
+    status,
+    headers,
+  });
+}
+
 export type WithSupabaseMcpAuthOptions = {
   required?: boolean;
   resourceMetadataPath?: string;
@@ -147,19 +169,18 @@ export function withSupabaseMcpAuth(
       });
     } catch (error) {
       console.error("Unexpected error authenticating bearer token:", error);
-      const publicError = new InvalidTokenError("Invalid token");
-      return new Response(JSON.stringify(publicError.toResponseObject()), {
-        status: 401,
-        headers: {
-          "WWW-Authenticate": `Bearer error="${publicError.errorCode}", error_description="${publicError.message}", resource_metadata="${resourceMetadataUrl}"`,
-          "Content-Type": "application/json",
-        },
-      });
+      return oauthErrorResponse(
+        new OAuthError(OAuthErrorCode.InvalidToken, "Invalid token"),
+        resourceMetadataUrl,
+      );
     }
 
     try {
       if (required && !authInfo) {
-        throw new InvalidTokenError("No authorization provided");
+        throw new OAuthError(
+          OAuthErrorCode.InvalidToken,
+          "No authorization provided",
+        );
       }
       if (!authInfo) {
         return handler(req);
@@ -169,48 +190,29 @@ export function withSupabaseMcpAuth(
           authInfo.scopes.includes(scope),
         );
         if (!hasAllScopes) {
-          throw new InsufficientScopeError("Insufficient scope");
+          throw new OAuthError(
+            OAuthErrorCode.InsufficientScope,
+            "Insufficient scope",
+          );
         }
       }
       if (
         authInfo.expiresAt !== undefined &&
         authInfo.expiresAt < Date.now() / 1000
       ) {
-        throw new InvalidTokenError("Token has expired");
+        throw new OAuthError(OAuthErrorCode.InvalidToken, "Token has expired");
       }
       req.auth = authInfo;
       return handler(req);
     } catch (error) {
-      if (error instanceof InvalidTokenError) {
-        return new Response(JSON.stringify(error.toResponseObject()), {
-          status: 401,
-          headers: {
-            "WWW-Authenticate": `Bearer error="${error.errorCode}", error_description="${error.message}", resource_metadata="${resourceMetadataUrl}"`,
-            "Content-Type": "application/json",
-          },
-        });
-      }
-      if (error instanceof InsufficientScopeError) {
-        return new Response(JSON.stringify(error.toResponseObject()), {
-          status: 403,
-          headers: {
-            "WWW-Authenticate": `Bearer error="${error.errorCode}", error_description="${error.message}", resource_metadata="${resourceMetadataUrl}"`,
-            "Content-Type": "application/json",
-          },
-        });
-      }
-      if (error instanceof ServerError) {
-        return new Response(JSON.stringify(error.toResponseObject()), {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        });
+      if (OAuthError.isInstance(error)) {
+        return oauthErrorResponse(error, resourceMetadataUrl);
       }
       console.error("Unexpected error authenticating bearer token:", error);
-      const serverError = new ServerError("Internal Server Error");
-      return new Response(JSON.stringify(serverError.toResponseObject()), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      });
+      return oauthErrorResponse(
+        new OAuthError(OAuthErrorCode.ServerError, "Internal Server Error"),
+        resourceMetadataUrl,
+      );
     }
   };
 }

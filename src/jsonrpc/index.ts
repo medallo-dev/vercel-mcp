@@ -6,5 +6,6 @@ export {
   type McpToolCallResult,
   type VercelMcpServerDefinition,
   type VercelMcpToolDefinition,
+  type VercelMcpToolInputSchema,
   validateToolArgs,
 } from "./handle-json-rpc.ts";

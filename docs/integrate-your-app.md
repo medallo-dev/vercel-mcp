@@ -36,7 +36,7 @@ Apply [`schema/mcp.sql`](../schema/mcp.sql) to your Supabase project (SQL editor
 Create `mcp/server.ts` (path is your choice):
 
 ```typescript
-import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
+import type { AuthInfo } from "@modelcontextprotocol/server";
 import type { VercelMcpServerDefinition } from "@medallo-dev/vercel-mcp";
 import { z } from "zod";
 

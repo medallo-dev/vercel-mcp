@@ -25,6 +25,7 @@ export type {
   McpToolCallResult,
   VercelMcpServerDefinition,
   VercelMcpToolDefinition,
+  VercelMcpToolInputSchema,
 } from "./jsonrpc/handle-json-rpc.ts";
 export {
   createJsonRpcHandler,

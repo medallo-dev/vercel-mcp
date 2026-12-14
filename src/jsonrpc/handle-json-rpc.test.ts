@@ -1,5 +1,5 @@
-import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
-import { DEFAULT_NEGOTIATED_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
+import type { AuthInfo } from "@modelcontextprotocol/server";
+import { DEFAULT_NEGOTIATED_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -85,6 +85,29 @@ describe(createJsonRpcHandler, () => {
       name: "test-server",
       version: "1.0.0",
     });
+  });
+
+  it.each([
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+  ])("initialize keeps a supported client version (%s)", async (version) => {
+    const out = await handleJsonRpc(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: version },
+      },
+      undefined,
+    );
+    if (out.kind !== "json" || !("result" in out.body)) {
+      throw new Error("expected result");
+    }
+    expect(
+      (out.body.result as { protocolVersion: string }).protocolVersion,
+    ).toBe(version);
   });
 
   it("tools/list returns stub tools", async () => {
