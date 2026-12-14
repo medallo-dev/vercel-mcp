@@ -38,12 +38,14 @@ pnpm remove @modelcontextprotocol/sdk
 `VercelMcpToolDefinition.inputSchema` used to be typed `ZodRawShapeCompat | unknown`, so any value compiled. It is now `VercelMcpToolInputSchema`:
 
 ```typescript
-type VercelMcpToolInputSchema = z.ZodObject | Record<string, z.ZodType>;
+type VercelMcpToolInputSchema =
+  | z.core.$ZodObject
+  | Record<string, z.core.$ZodType>;
 ```
 
-- A Zod 4 object (`z.object`, `z.strictObject`) works as before.
+- A Zod 4 object (`z.object`, `z.strictObject`, or `zod/mini`'s `object`) works as before.
 - A raw shape of Zod 4 schemas (`{ job: z.string() }`) works as before.
-- **A Zod 3 schema is no longer accepted.** At runtime, `tools/call` answers `Invalid tool input schema` and `tools/list` publishes an empty object schema. Move the tool to Zod 4.
+- **A Zod 3 schema is no longer accepted.** At runtime, `tools/list` publishes an empty object schema and logs a `jsonrpc.tool.input_schema_unreadable` warning with the tool name, and every `tools/call` answers `Invalid tool input schema`. Move the tool to Zod 4.
 - Anything else is now a type error instead of a runtime error.
 
 ## What stays the same

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import * as zm from "zod/mini";
+import { mcpVercelLogger } from "../logging/logger-vercel.ts";
 import {
   listToolsForMcpList,
   type VercelMcpServerDefinition,
@@ -7,6 +9,10 @@ import {
   type VercelMcpToolInputSchema,
   validateToolArgs,
 } from "./handle-json-rpc.ts";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const reportTool: VercelMcpToolDefinition = {
   name: "get_report",
@@ -79,6 +85,36 @@ describe(listToolsForMcpList, () => {
         "type": "object",
       }
     `);
+  });
+
+  it("warns when a tool's input schema can't be read", async () => {
+    const warn = vi.spyOn(mcpVercelLogger, "warn");
+    const zod3Like = { _def: { typeName: "ZodObject" }, shape: {} };
+    const [tool] = await listToolsForMcpList(
+      serverWith([
+        reportTool,
+        {
+          name: "legacy_tool",
+          inputSchema: zod3Like as unknown as VercelMcpToolInputSchema,
+        },
+      ]),
+      undefined,
+    );
+    expect(tool?.name).toBe("get_report");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "jsonrpc.tool.input_schema_unreadable",
+        tool: "legacy_tool",
+      }),
+      expect.any(String),
+    );
+  });
+
+  it("does not warn for readable schemas", async () => {
+    const warn = vi.spyOn(mcpVercelLogger, "warn");
+    await listToolsForMcpList(serverWith([reportTool, emptyTool]), undefined);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("publishes an empty object schema", async () => {
@@ -193,6 +229,26 @@ describe(validateToolArgs, () => {
         "type": "object",
       }
     `);
+  });
+
+  it("accepts a zod/mini object", async () => {
+    const miniTool: VercelMcpToolDefinition = {
+      name: "mini_object",
+      inputSchema: zm.object({ job: zm.string() }),
+    };
+    expect(await validateToolArgs(miniTool, { job: "meta" })).toEqual({
+      ok: true,
+      data: { job: "meta" },
+    });
+    const invalid = await validateToolArgs(miniTool, { job: 1 });
+    expect(invalid.ok).toBe(false);
+    const [tool] = await listToolsForMcpList(serverWith([miniTool]), undefined);
+    expect(tool?.inputSchema).toEqual({
+      $schema: "http://json-schema.org/draft-07/schema#",
+      type: "object",
+      properties: { job: { type: "string" } },
+      required: ["job"],
+    });
   });
 
   it("rejects a schema that is not a Zod object", async () => {
