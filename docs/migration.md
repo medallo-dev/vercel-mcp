@@ -1,6 +1,6 @@
 ---
 title: Migrating from 0.0.x
-summary: Upgrade a consumer from vercel-mcp 0.0.x (MCP SDK v1) to 1.0.0 (MCP SDK v2, mcp-handler 2).
+summary: Upgrade a consumer from vercel-mcp 0.0.x (MCP SDK v1) to 0.1.0 (MCP SDK v2, mcp-handler 2).
 audience:
   - human
   - agent
@@ -9,16 +9,16 @@ prerequisites:
   - install.md
 ---
 
-# Migrating from 0.0.x to 1.0.0
+# Migrating from 0.0.x to 0.1.0
 
-1.0.0 moves the package from the MCP SDK v1 (`@modelcontextprotocol/sdk`) to the MCP SDK v2 (`@modelcontextprotocol/server`) and from `mcp-handler` 1 to `mcp-handler` 2. The HTTP behavior does not change: the same JSON-RPC methods, the same tool JSON Schemas, the same validation messages, the same protocol version negotiation, and the same 401, 403 and 500 responses with the same `WWW-Authenticate` challenges.
+0.1.0 moves the package from the MCP SDK v1 (`@modelcontextprotocol/sdk`) to the MCP SDK v2 (`@modelcontextprotocol/server`) and from `mcp-handler` 1 to `mcp-handler` 2. The HTTP behavior does not change: the same JSON-RPC methods, the same tool JSON Schemas, the same validation messages, the same protocol version negotiation, and the same 401, 403 and 500 responses with the same `WWW-Authenticate` challenges.
 
 ## What you need to change
 
 ### 1. Dependencies
 
 ```bash
-pnpm add @medallo-dev/vercel-mcp@^1.0.0 @modelcontextprotocol/server@^2 mcp-handler@^2 zod@^4.2.0
+pnpm add @medallo-dev/vercel-mcp@^0.1.0 @modelcontextprotocol/server@^2 mcp-handler@^2 zod@^4.2.0
 pnpm remove @modelcontextprotocol/sdk
 ```
 
@@ -26,7 +26,7 @@ pnpm remove @modelcontextprotocol/sdk
 
 ### 2. Imports
 
-| 0.0.x | 1.0.0 |
+| 0.0.x | 0.1.0 |
 | --- | --- |
 | `import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js"` | `import type { AuthInfo } from "@modelcontextprotocol/server"` |
 | `import { … } from "@modelcontextprotocol/sdk/types.js"` | `import { … } from "@modelcontextprotocol/server"` |
