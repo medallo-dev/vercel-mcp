@@ -1,5 +1,5 @@
 ---
-"@medallo-dev/vercel-mcp": major
+"@medallo-dev/vercel-mcp": minor
 ---
 
 Move to the MCP SDK v2 (`@modelcontextprotocol/server`) and `mcp-handler` 2, and drop `@modelcontextprotocol/sdk`.
