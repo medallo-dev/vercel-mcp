@@ -20,6 +20,7 @@ prerequisites: []
 | Understand Supabase OAuth / JWT | [auth.md](./auth.md) |
 | Fix errors (401, npm, OAuth) | [troubleshooting.md](./troubleshooting.md) |
 | Publish a new package version | [publishing.md](./publishing.md) |
+| Upgrade from 0.0.x (MCP SDK v2) | [migration.md](./migration.md) |
 
 For AI agents working in a **consumer** repo: read [integrate-your-app.md](./integrate-your-app.md) and [environment.md](./environment.md) before editing `api/` routes.
 

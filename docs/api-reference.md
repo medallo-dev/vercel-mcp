@@ -44,7 +44,7 @@ type VercelMcpServerDefinition = {
 { content: Array<{ type: "text"; text: string }>; isError?: boolean }
 ```
 
-Tool `inputSchema` should be a Zod object shape (or compatible MCP Zod raw shape).
+Tool `inputSchema` (`VercelMcpToolInputSchema`) is a Zod 4 object (`z.object`, `z.strictObject`, or `zod/mini`'s `object`) or a raw shape of Zod 4 schemas (`{ job: z.string() }`). It is published in `tools/list` as a draft-07 JSON Schema of the tool's input, and `tools/call` validates arguments against it. Zod 3 schemas are not accepted. See [migration.md](./migration.md).
 
 ## `createMcpPostHandler` / `createMcpMethodHandlers`
 

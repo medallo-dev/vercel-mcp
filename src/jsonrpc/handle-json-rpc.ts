@@ -1,15 +1,9 @@
-import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import {
-  getParseErrorMessage,
-  normalizeObjectSchema,
-  safeParseAsync,
-  type ZodRawShapeCompat,
-} from "@modelcontextprotocol/sdk/server/zod-compat.js";
-import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
-import {
+  type AuthInfo,
   DEFAULT_NEGOTIATED_PROTOCOL_VERSION,
   SUPPORTED_PROTOCOL_VERSIONS,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/server";
+import { z } from "zod";
 import {
   beginMcpInteractionAudit,
   finalizeMcpInteractionAudit,
@@ -27,11 +21,19 @@ export type McpToolCallResult = {
   isError?: boolean;
 };
 
+/**
+ * A Zod 4 object schema (classic `z.object` or `zod/mini`), or a raw shape of
+ * Zod 4 schemas (`{ job: z.string() }`).
+ */
+export type VercelMcpToolInputSchema =
+  | z.core.$ZodObject
+  | Record<string, z.core.$ZodType>;
+
 export type VercelMcpToolDefinition = {
   name: string;
   title?: string;
   description?: string;
-  inputSchema: ZodRawShapeCompat | unknown;
+  inputSchema: VercelMcpToolInputSchema;
   annotations?: Record<string, unknown>;
 };
 
@@ -69,6 +71,29 @@ function negotiateProtocolVersion(clientVersion: unknown): string {
   return DEFAULT_NEGOTIATED_PROTOCOL_VERSION;
 }
 
+function isZodSchema(value: unknown): value is z.core.$ZodType {
+  return typeof value === "object" && value !== null && "_zod" in value;
+}
+
+/**
+ * Accepts a Zod 4 object (classic or `zod/mini`) or a raw shape and returns an
+ * object schema, or undefined when the value is neither (for example a Zod 3
+ * schema).
+ */
+function toObjectSchema(schema: unknown): z.core.$ZodObject | undefined {
+  if (isZodSchema(schema)) {
+    return schema instanceof z.core.$ZodObject ? schema : undefined;
+  }
+  if (typeof schema !== "object" || schema === null || Array.isArray(schema)) {
+    return undefined;
+  }
+  const values = Object.values(schema);
+  if (!values.every(isZodSchema)) {
+    return undefined;
+  }
+  return z.object(schema as Record<string, z.core.$ZodType>);
+}
+
 export async function listToolsForMcpList(
   server: VercelMcpServerDefinition,
   authInfo: AuthInfo | undefined,
@@ -83,9 +108,20 @@ export async function listToolsForMcpList(
 > {
   const tools = await server.listTools(authInfo);
   return tools.map((tool) => {
-    const obj = normalizeObjectSchema(tool.inputSchema as ZodRawShapeCompat);
+    const obj = toObjectSchema(tool.inputSchema);
+    if (!obj && tool.inputSchema !== undefined) {
+      mcpVercelLogger.warn(
+        {
+          event: "jsonrpc.tool.input_schema_unreadable",
+          tool: tool.name,
+          sessionId: currentMcpSessionId(),
+          userId: authInfo?.clientId,
+        },
+        "MCP tool input schema is not a Zod 4 object or raw shape; every call to this tool will fail validation",
+      );
+    }
     const inputSchema = obj
-      ? toJsonSchemaCompat(obj, { strictUnions: true, pipeStrategy: "input" })
+      ? z.toJSONSchema(obj, { target: "draft-7", io: "input" })
       : { type: "object", properties: {} };
     return {
       name: tool.name,
@@ -103,14 +139,13 @@ export async function validateToolArgs(
 ): Promise<
   { ok: true; data: Record<string, unknown> } | { ok: false; message: string }
 > {
-  const inputObj = normalizeObjectSchema(tool.inputSchema as ZodRawShapeCompat);
+  const inputObj = toObjectSchema(tool.inputSchema);
   if (!inputObj) {
     return { ok: false, message: "Invalid tool input schema" };
   }
-  const parseResult = await safeParseAsync(inputObj, args);
+  const parseResult = await z.safeParseAsync(inputObj, args);
   if (!parseResult.success) {
-    const error = "error" in parseResult ? parseResult.error : "Unknown error";
-    return { ok: false, message: getParseErrorMessage(error) };
+    return { ok: false, message: parseResult.error.message };
   }
   return { ok: true, data: parseResult.data as Record<string, unknown> };
 }
